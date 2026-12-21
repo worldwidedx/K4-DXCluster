@@ -13,6 +13,7 @@ class Cluster(socketserver.BaseRequestHandler):
             data+=block
         assert b'K4TEST\r\n' in data and b'\xff\xfe\x01' in data,data
         print('CLUSTER LOGIN OK',flush=True)
+        self.server.logins+=1
         self.server.login.set()
         stream=['Welcome',
                 'DX de K1ABC: 14060 N5ABC FT8 -12 dB',
@@ -36,10 +37,13 @@ class Cluster(socketserver.BaseRequestHandler):
                 self.server.history.set()
 
 def verify(tmp,target,task):
+    hdmi=task=='hdmi'
+    if hdmi:task='r40'
     fast=task.startswith("hold")
     if fast:task='r'+task[4:]
     assert task in ('r40','r41')
     result=Path(os.environ.get('DX_RESULT',here/'results'/(('gesture-' if fast else 'app-')+task))).resolve()
+    if hdmi:result=result.parent/'hdmi-external'
     result.mkdir(parents=True,exist_ok=True)
     for folder in ('generic','platforms'):(tmp/'plugins'/folder).mkdir(parents=True)
     (tmp/'plugins/platforms/libqoffscreen.so').symlink_to((here/'.build/libqoffscreen.so').resolve(strict=True))
@@ -55,6 +59,7 @@ def verify(tmp,target,task):
     entries.mkdir(parents=True)
     next_fn_entry(entries).write_text(relative+' k4dxcluster\n')
     node=Server(('127.0.0.1',0),Cluster)
+    node.logins=0
     node.login=threading.Event()
     node.history=threading.Event()
     settings=tmp/'.config/k4-dxcluster/settings.json'
@@ -75,7 +80,29 @@ def verify(tmp,target,task):
     if task=='r40':env.update(DX_CONFIRM_TEST='1',DX_PINNED_FN='1')
     if fast:env['DX_HOLD_ONLY']='1'
     libs=f"{fw}/kui-wsl:{rt}/lib:{rt}/usr/lib:{sdk}/extra-libs"
-    run=sp.run(['qemu-x86_64','-L',rt,'-E','LD_LIBRARY_PATH='+libs,kui,'ip=127.0.0.44','-plugin','k4fnrow','-plugin','dxprobe'],
+    command=['qemu-x86_64','-L',rt,'-E','LD_LIBRARY_PATH='+libs,kui,'ip=127.0.0.44','-plugin','k4fnrow']
+    if hdmi:
+        with sp.Popen(command,cwd=tmp,env=env,stdout=sp.DEVNULL,stderr=sp.STDOUT) as lcd:
+            try:
+                assert node.history.wait(90),'LCD did not load spots'
+                run=sp.run(command+['--no-sandbox','PAN','-plugin','dxprobe'],
+                           cwd=tmp,env=env,stdout=sp.PIPE,stderr=sp.STDOUT,timeout=300)
+                sys.stdout.buffer.write(run.stdout)
+                run.check_returncode()
+                assert lcd.poll() is None and node.logins==1
+                assert b'HDMI COMPLETE' in run.stdout and b'PAGE "external-details"' in run.stdout
+                views=[s for s in run.stdout.splitlines() if b'DX pane' in s]
+                assert any(b' 60 ' in s and b'JA1ABC@' in s for s in views),views
+                assert any(b' 35 ' in s and b'JA1ABC@' in s for s in views),views
+                assert any(b' 35 ' in s and b'W6XYZ@' in s for s in views),views
+                assert all(b'N5ABC@' not in s for s in views)
+                commands=peers[1].commands
+                assert b'FA00014061500' in commands and b'FB00007000000' in commands,commands[-20:]
+                print('PASS R40 simultaneous LCD and HDMI, single login, filtered spots, independent waterfall, dual VFO tuning and details')
+                return
+            finally:
+                lcd.kill()
+    run=sp.run(command+['-plugin','dxprobe'],
            cwd=tmp,env=env,stdout=sp.PIPE,stderr=sp.STDOUT,timeout=480)
     sys.stdout.buffer.write(run.stdout)
     run.check_returncode()

@@ -32,6 +32,7 @@ class Probe : public QGenericPlugin {
     bool painting=false, active=false;
     int step=0;
     bool menuTest=false;
+    bool hdmi=false;
     const char *names[4]={"single","dual","shift","zoom"};
     void check(bool ok,const char *what) {
         if(!ok) {qCritical()<<"FAILED"<<what; std::_Exit(2);}
@@ -42,6 +43,8 @@ public:
            qgetenv("DX_RESULT").isEmpty()) return nullptr;
         qApp->installEventFilter(this);
         menuTest=qEnvironmentVariableIsSet("DX_MENU_TEST");
+        hdmi=qApp->arguments().contains("PAN");
+        if(hdmi)menuTest=false;
         if(qEnvironmentVariableIsSet("DX_HOLD_ONLY"))step=1;
         if(menuTest) { names[2]="fn-open"; names[3]="fn-closed"; }
         QTimer::singleShot(5000,this,[this]{
@@ -55,6 +58,12 @@ public:
                 qInfo()<<"PAN"<<w->objectName()<<w->property("receiver")<<w->testAttribute(Qt::WA_AlwaysStackOnTop);
             }
             active=qgetenv("DX_APP_TEST").isEmpty();
+            if(hdmi){
+                // The offscreen fixture has no physical hotplug event.
+                for(auto w:qApp->topLevelWidgets())if(w->inherits("QMainWindow")){
+                    w->resize(1024,600);w->show();
+                }
+            }
             request();
         });
         return new QObject(this);
@@ -157,6 +166,7 @@ private:
             return;
         }
         int mode=step==0?0:2;
+        const uint display=hdmi?1:0;
         for(uint rx:{0u,1u}) {
             qlonglong vfo=rx?7025000:14074000;
             qlonglong center=vfo+(!rx && step==2?5000:0);
@@ -166,10 +176,12 @@ private:
                 check(QMetaObject::invokeMethod(client,pair.first.constData(),Qt::DirectConnection,Q_ARG(QObject*,this),Q_ARG(uint,rx),Q_ARG(int,pair.second)),"pan setting");
             check(QMetaObject::invokeMethod(client,"setVfoFrequency",Qt::DirectConnection,Q_ARG(QObject*,this),Q_ARG(uint,rx),Q_ARG(qlonglong,vfo)),"set vfo");
             check(QMetaObject::invokeMethod(client,"setCtrFrequency",Qt::DirectConnection,Q_ARG(QObject*,this),Q_ARG(uint,rx),Q_ARG(qlonglong,center)),"set center");
+            if(hdmi)check(QMetaObject::invokeMethod(client,"setPanWaterfallHeight",Qt::DirectConnection,
+                Q_ARG(QObject*,this),Q_ARG(uint,rx),Q_ARG(uint,display),Q_ARG(int,step?35:60)),"HDMI waterfall");
         }
         check(QMetaObject::invokeMethod(client,"setPanDisplayMode",Qt::DirectConnection,Q_ARG(QObject*,this),
-              Q_ARG(uint,0),Q_ARG(uint,0),QGenericArgument("pan_display",&mode)),"display");
-        QTimer::singleShot(750,this,[this]{render();});
+              Q_ARG(uint,0),Q_ARG(uint,display),QGenericArgument("pan_display",&mode)),"display");
+        QTimer::singleShot(hdmi?1800:750,this,[this]{render();});
     }
     void render() {
         int seen=0;
@@ -223,7 +235,7 @@ private:
     }
     void tap(QString pane,Qt::MouseButton button){
         auto w=visible(pane);
-        QPoint local(105,34);
+        QPoint local(qRound(w->width()*.25),34);
         auto global=w->mapToGlobal(local);
         auto window=w->mapTo(w->window(),local);
         QMouseEvent down(QEvent::MouseButtonPress,local,window,global,button,button,Qt::NoModifier);
@@ -289,6 +301,14 @@ private:
     void advance() {
         if(!qgetenv("DX_FRAME").isEmpty()) {
             QTimer::singleShot(100,this,[this]{advance();});
+            return;
+        }
+        if(hdmi && step==1){
+            tap("ogl_RX_PAN_DUAL_A",Qt::RightButton);
+            capture("external-details");click("dxBack");
+            tap("ogl_RX_PAN_DUAL_A",Qt::LeftButton);
+            tap("ogl_RX_PAN_DUAL_B",Qt::LeftButton);
+            QTimer::singleShot(1500,[]{qInfo()<<"HDMI COMPLETE";std::_Exit(0);});
             return;
         }
         if(!menuTest && (step==1 || step==3)) {

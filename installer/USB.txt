@@ -1,7 +1,8 @@
 K4-DXCluster  |  Elecraft K4 R40
 USB installation, updates and removal
 
-This independent add-on draws callsigns on the K4 front LCD. The installer
+This independent add-on draws callsigns on the K4 front LCD and external
+panadapter using one connection to the cluster. The installer
 checks the R40 firmware files before making any changes. It installs the
 application and a shared Fn row under /opt and a read-only ADIF reader
 activated by a local systemd socket. It preserves compatible Fn apps and
@@ -18,6 +19,8 @@ Update from front USB (installed versions with Update from USB)
    connected until the front display restarts. Reopen the update page
    to check the installed version. Saved settings and Fn slots stay put.
    Reload any ADIF log after the restart.
+4. After updating from v1.1.0, restart the K4 normally once so the
+   external panadapter also loads the new version.
 
 Prepare the boot USB drive for a first installation
 

@@ -1,10 +1,12 @@
 # K4-DXCluster
 
-See live DX spots on the Elecraft K4 front display. Tap a callsign to tune the corresponding receiver, or press and hold for the frequency, spotter and comments. The app runs on the radio and feeds both panadapters from one cluster connection.
+See live DX spots on the Elecraft K4 front display and external HDMI panadapter. Tap a callsign to tune the corresponding receiver, or press and hold for the frequency, spotter and comments. The app runs on the radio and feeds both displays from one cluster connection.
 
-**First release · v1.1.0 · Elecraft K4 R40**
+**v1.1.1 · Elecraft K4 R40**
 
-[Download the signed installer and checksum](https://github.com/worldwidedx/K4-DXCluster/releases/tag/v1.1.0) · [USB instructions](installer/USB.txt) · [Operating guide](APP.md)
+[Download the signed installer and checksum](https://github.com/worldwidedx/K4-DXCluster/releases/tag/v1.1.1) · [USB instructions](installer/USB.txt) · [Operating guide](APP.md)
+
+**New in v1.1.1** — Callsigns now appear when the external display is set to panadapter only. Single and dual panes use the same filters and Main/Sub selections as the front LCD. Each display places labels according to its own waterfall height. Click a spot to tune or right-click for details.
 
 ![Horizontal callsigns and frequency lines on both K4 panadapters](results/app-r40/dual.png)
 
@@ -12,7 +14,7 @@ See live DX spots on the Elecraft K4 front display. Tap a callsign to tune the c
 
 K4-DXCluster is an independent add-on for **R40**. It installs on the internal drive and leaves the radio firmware in place. Back up your settings before installing.
 
-1. Download **K4-DXCluster-Install.zip** and **K4-DXCluster-Install.zip.sha256** from the [release](https://github.com/worldwidedx/K4-DXCluster/releases/tag/v1.1.0). Verify the ZIP against the checksum.
+1. Download **K4-DXCluster-Install.zip** and **K4-DXCluster-Install.zip.sha256** from the [release](https://github.com/worldwidedx/K4-DXCluster/releases/tag/v1.1.1). Verify the ZIP against the checksum.
 2. Extract the ZIP to the top level of a writable, bootable **SystemRescue amd64** drive. Keep the extracted `K4-DXCluster` folder intact.
 3. Connect a keyboard and external monitor. Follow the [boot USB instructions](installer/USB.txt) to install and restart the radio.
 4. Open **Fn → DX CLUSTER → Nodes**. Choose a node or add your own, enter your callsign and tap **Connect**. Enable **Connect at startup** if you want automatic login.
@@ -27,11 +29,11 @@ K4-DXCluster is an independent add-on for **R40**. It installs on the internal d
 
 ![Spots list showing frequencies, spotters, comments and age](results/app-r40/spots.png)
 
-## Future updates and removal
+## Front USB updates and removal
 
-For future updates, leave the newer signed ZIP **unextracted** at the top level of a single-volume FAT32 drive. Insert it in the front USB port and open **Spots → Update from USB**. Check the displayed versions before tapping **Install update**.
+To update from v1.1.0, leave **K4-DXCluster-Install.zip** zipped at the top level of a single-volume FAT32 drive. Insert it in the front USB port and open **Fn → DX CLUSTER → Spots → Update from USB**. Check the displayed versions before tapping **Install update**.
 
-The front display restarts and the cluster connection closes. Remote audio may disconnect. Saved settings and Fn positions stay in place. Reload any ADIF log after the restart.
+The front display restarts and the cluster connection closes. Remote audio may disconnect. **Once the update finishes, restart the K4 normally once to load v1.1.1 on HDMI.** Saved settings and Fn positions stay in place. Reload any ADIF log after the restart.
 
 To remove the app, choose **Spots → Uninstall → Uninstall DX Cluster**. Your settings and other Fn apps stay in place.
 

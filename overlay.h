@@ -25,6 +25,7 @@ class Overlay final:public QObject {
     QPoint start;
     Spot target;
     uint receiver=0;
+    const bool hdmi;
     int touchId=-1;
     QTimer hold;
     bool nested=false,cancel=false,ready=false;
@@ -32,7 +33,7 @@ class Overlay final:public QObject {
     void discover(){
         if(!client || client->thread()!=thread())return;
         auto m=client->metaObject();
-        for(auto sig:{"getCtrFrequency(uint)","getPanSpan(uint)","getPanWaterfallHeight(uint)"})
+        for(auto sig:{"getCtrFrequency(uint)","getPanSpan(uint)","getPanWaterfallHeight(uint,uint)"})
             if(m->indexOfMethod(sig)<0)return;
         QVector<Pane> found;
         for(auto w:qApp->allWidgets()){
@@ -123,7 +124,8 @@ class Overlay final:public QObject {
         qlonglong center=0;
         if(!QMetaObject::invokeMethod(client,"getPanSpan",Qt::DirectConnection,Q_RETURN_ARG(int,span),Q_ARG(uint,rx))
            || !QMetaObject::invokeMethod(client,"getCtrFrequency",Qt::DirectConnection,Q_RETURN_ARG(qlonglong,center),Q_ARG(uint,rx))
-           || !QMetaObject::invokeMethod(client,"getPanWaterfallHeight",Qt::DirectConnection,Q_RETURN_ARG(int,wf),Q_ARG(uint,rx))){
+           || !QMetaObject::invokeMethod(client,"getPanWaterfallHeight",Qt::DirectConnection,Q_RETURN_ARG(int,wf),
+                                         Q_ARG(uint,rx),Q_ARG(uint,hdmi?1u:0u))){
             pane.labels.clear();pane.revision=-1;return false;
         }
         if(pane.revision!=snapshot.revision || pane.size!=w->size() || pane.center!=center || pane.span!=span || pane.wf!=wf){
@@ -205,12 +207,17 @@ public:
     Config cfg;
     Snapshot snapshot;
     std::function<void(Spot,uint,QWidget*)> details;
-    explicit Overlay(QObject *parent):QObject(parent){
+    explicit Overlay(QObject *parent,bool external=false):QObject(parent),hdmi(external){
         qApp->installEventFilter(this);
         hold.setSingleShot(true);
         connect(&hold,&QTimer::timeout,this,[this]{showHeld();});
     }
     bool available()const{return ready && client;}
+    bool visiblePan(){
+        if(!ready)discover();
+        for(const auto &p:panes)if(p.widget && p.widget->isVisible())return true;
+        return false;
+    }
     void update(const Snapshot &s,bool force=false){
         if(!ready)discover();
         bool change=force || s.revision!=snapshot.revision;

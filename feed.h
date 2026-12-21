@@ -1,5 +1,6 @@
 #pragma once
 #include "spots.h"
+#include "panlink.h"
 #include <QTcpSocket>
 #include <QLocalSocket>
 
@@ -106,6 +107,7 @@ class Feed final:public QObject {
     std::unique_ptr<Store> store;
     QTcpSocket *socket=nullptr;
     QLocalSocket *usb=nullptr;
+    PanSource *external=nullptr;
     QTimer *retry=nullptr,*deadline=nullptr;
     Decoder decoder;
     int backoff=2;
@@ -124,6 +126,7 @@ class Feed final:public QObject {
             state.stored=store->size();
             ++state.revision;
             dirty=false;
+            if(external)external->publish(state.spots,cfg);
         }
         rawChanged=false;
         QMutexLocker guard(&box.lock);
@@ -266,7 +269,8 @@ public:
     void clearRaw(){
         state.raw.clear();state.partial.clear();++state.serial;publish();
     }
-    void init(){
+    void init(bool shareDisplay=false){
+        if(shareDisplay)external=new PanSource(this);
         store.reset(new Store);
         retry=new QTimer(this);retry->setSingleShot(true);
         deadline=new QTimer(this);deadline->setSingleShot(true);

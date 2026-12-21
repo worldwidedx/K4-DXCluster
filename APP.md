@@ -1,8 +1,8 @@
-# K4-DXCluster v1.1.0
+# K4-DXCluster
 
-See live DX callsigns on the Elecraft K4 front LCD. Tap a label to tune the corresponding receiver or hold it for details. One cluster connection feeds both panadapters. The app runs on the radio without an external PC.
+See live DX callsigns on the Elecraft K4 front LCD and external panadapter. Tap a label to tune the corresponding receiver or hold it for details. One cluster connection feeds both displays. The app runs on the radio without an external PC.
 
-[Download the signed R40 installer and checksum](https://github.com/worldwidedx/K4-DXCluster/releases/tag/v1.1.0) · [USB instructions](installer/USB.txt)
+[Download the signed R40 installer and checksum](https://github.com/worldwidedx/K4-DXCluster/releases/latest) · [USB instructions](installer/USB.txt)
 
 Open **Fn → DX CLUSTER**. The app takes the first unused position from the left.
 
@@ -11,6 +11,12 @@ On **Spots**, drag the right-hand scrollbar, use the mouse wheel over the list, 
 For future updates, put a newer signed **K4-DXCluster-Install.zip** at the top level of a FAT32 drive. Leave it zipped. Insert the drive in the front port and open **Spots → Update from USB**. Review the versions, then tap **Install update**. The front display restarts. Saved settings and Fn slots stay in place. Reload any ADIF log after the restart.
 
 To remove the app, open **Spots → Uninstall** and choose **Uninstall DX Cluster** while in receive. **Cancel** or **Back** leaves the app installed. Removal keeps your settings, the shared k4user account and other Fn apps. It restarts the front display. If DX Cluster owns the Fn row and no other apps use it, removal also restarts the radio service.
+
+## External panadapter
+
+Starting with v1.1.1, select the K4's external panadapter mode and connect to a node on the front LCD. The HDMI display follows the same filtered spots, watch list, worked status and MAIN/SUB preferences. It places the labels using its own panadapter geometry and waterfall height. Click a callsign to tune that pane's receiver or right-click for spot details.
+
+Manage the connection and filters on the front LCD. If you update from v1.1.0 using the front USB port, restart the K4 normally once after the update so the external display loads the new code.
 
 ## Choosing a node
 

@@ -13,6 +13,29 @@ class DxCluster final:public QGenericPlugin, public K4FnApp {
     dx::Overlay *overlay=nullptr;
     QPointer<dx::Panel> panel;
     QTimer tick;
+    void followFrontDisplay(){
+        auto reader=new dx::PanReader(this);
+        reader->changed=[this](const dx::PanFrame &frame){
+            auto &cfg=overlay->cfg;
+            bool changed=cfg.main!=frame.main || cfg.sub!=frame.sub || cfg.tap!=frame.tap;
+            cfg.main=frame.main;cfg.sub=frame.sub;cfg.tap=frame.tap;
+            cfg.minutes=frame.minutes;cfg.host=frame.host;
+            dx::Snapshot next;
+            next.revision=overlay->snapshot.revision+1;
+            next.spots=frame.spots;
+            next.stored=frame.spots.size();
+            next.status="External panadapter";
+            overlay->update(next,changed);
+            if(panel && panel->isVisible()){
+                if(next.spots.isEmpty())panel->hide();
+                else panel->refresh();
+            }
+        };
+        connect(&tick,&QTimer::timeout,this,[this,reader]{
+            reader->follow(overlay->visiblePan());
+        });
+        tick.start(500);
+    }
     dx::Panel *page(QWidget *host){
         if(!panel)panel=new dx::Panel(host,*overlay,feed);
         return panel;
@@ -27,20 +50,25 @@ class DxCluster final:public QGenericPlugin, public K4FnApp {
     }
 public:
     DxCluster(){
-        if(!qApp || qApp->arguments().contains("PAN") || QByteArray(qVersion())!="5.14.2")return;
-        overlay=new dx::Overlay(this);
+        if(!qApp || QByteArray(qVersion())!="5.14.2")return;
+        const bool hdmi=qApp->arguments().contains("PAN");
+        overlay=new dx::Overlay(this,hdmi);
+        connect(qApp,&QCoreApplication::aboutToQuit,this,[this]{shutdown();});
+        overlay->details=[this](dx::Spot spot,uint,QWidget *host){page(host)->showDetail(spot,true);};
+        if(hdmi){
+            followFrontDisplay();
+            return;
+        }
         dx::Config config;
         if(!config.settings(false))config=dx::Config{};
         overlay->cfg=config;
         feed=new dx::Feed(box);
         feed->moveToThread(&worker);
         connect(&worker,&QThread::started,feed,[this,config]{
-            feed->init();
+            feed->init(true);
             if(config.startup)feed->configure(config,true);
         });
         connect(&worker,&QThread::finished,feed,&QObject::deleteLater);
-        connect(qApp,&QCoreApplication::aboutToQuit,this,[this]{shutdown();});
-        overlay->details=[this](dx::Spot spot,uint,QWidget *host){page(host)->showDetail(spot,true);};
         connect(&tick,&QTimer::timeout,this,[this]{
             overlay->update(box.read());
             if(panel && panel->isVisible())panel->refresh();
@@ -51,7 +79,7 @@ public:
     ~DxCluster() override {shutdown();}
     QObject *create(const QString &,const QString &) override{return nullptr;}
     QWidget *createButton(QWidget *fn,QWidget *row,QWidget *factory,int) override{
-        if(!overlay)return nullptr;
+        if(!feed)return nullptr;
         auto b=new DxButton(fn,row);
         b->setFont(factory->font());
         b->setStyleSheet(factory->styleSheet());

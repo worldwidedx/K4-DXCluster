@@ -61,9 +61,55 @@ static void replay(){
     assert(!store.size());
     printf("PASS accelerated 60 min, 36000 reports, 1200 stations, %d pane layouts, expiry and 1 MiB glyph limit\n",frames);
 }
+static void externalPan(){
+    auto until=[](std::function<bool()> check){
+        QElapsedTimer wait;wait.start();
+        while(!check() && wait.elapsed()<5000)QCoreApplication::processEvents(QEventLoop::AllEvents,20);
+        assert(check());
+    };
+    Config cfg;
+    cfg.host="node.example";cfg.minutes=45;cfg.main=false;cfg.tap=false;
+    Spot a;
+    assert(parse("DX de W3LPL: 14061.5 JA1ABC CW UP 2",86400,a));
+    a.watched=a.worked=true;
+    PanFrame received;
+    PanReader reader;
+    reader.changed=[&](const PanFrame &frame){received=frame;};
+    reader.follow(true); // HDMI can start before the front LCD.
+    QCoreApplication::processEvents();
+    {
+        PanSource front;
+        front.publish({a},cfg);
+        reader.follow(true);
+        until([&]{return received.spots.size()==1;});
+        assert(received.host==cfg.host && !received.main && received.sub && !received.tap && received.minutes==45);
+        const auto spot=received.spots.first();
+        assert(spot.call==a.call && spot.hz==a.hz && spot.seen==a.seen && spot.by==a.by &&
+               spot.watched && spot.worked && spot.note==a.note && spot.offset==2000);
+        cfg.main=true;cfg.sub=false;cfg.tap=true;
+        front.publish(QVector<Spot>(5000,a),cfg);
+        until([&]{return received.spots.size()==5000;});
+        assert(received.main && !received.sub && received.tap);
+        front.publish({},cfg);
+        until([&]{return received.spots.isEmpty();});
+        reader.follow(false);
+        front.publish({a},cfg);
+        reader.follow(true);
+        until([&]{return received.spots.size()==1;});
+    }
+    until([&]{return received.spots.isEmpty();});
+    PanSource replacement;
+    replacement.publish({a},cfg);
+    reader.follow(true);
+    until([&]{return received.spots.size()==1;});
+    auto raw=received.encode();
+    assert(!PanFrame{}.decode(raw.mid(4,raw.size()-5)));
+    puts("PASS HDMI late join, settings, details, 5000 spots, clearing, hide/show and LCD restart");
+}
 int main(int argc,char **argv){
     QApplication app(argc,argv);
     assert(app.platformName()=="offscreen");
+    externalPan();
     replay();
     Config cfg;
     cfg.host="127.0.0.1";cfg.login="K4TEST";
