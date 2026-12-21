@@ -1,0 +1,12 @@
+[Unit]
+Description=K4 DX Cluster front USB log reader
+
+[Socket]
+ListenStream=/run/k4-dxcluster-usb.sock
+SocketMode=0600
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

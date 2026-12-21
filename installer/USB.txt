@@ -1,0 +1,65 @@
+K4-DXCluster  |  Elecraft K4 R40
+USB installation, updates and removal
+
+This independent add-on draws callsigns on the K4 front LCD. The installer
+checks the R40 firmware files before making any changes. It installs the
+application and a shared Fn row under /opt and a read-only ADIF reader
+activated by a local systemd socket. It preserves compatible Fn apps and
+saved DX Cluster settings. It does not flash the radio firmware.
+
+Update from front USB (installed versions with Update from USB)
+
+1. Copy the newer signed K4-DXCluster-Install.zip to the top level of
+   a single-volume FAT32 drive. Keep its name and leave it zipped.
+2. Insert the drive in the front port. Tap Fn, DX CLUSTER, Spots,
+   Update from USB. Tap Check USB to retry after changing drives.
+3. Review the installed and verified versions. Tap Install update while
+   in receive, or Cancel to keep the current version. Leave the drive
+   connected until the front display restarts. Reopen the update page
+   to check the installed version. Saved settings and Fn slots stay put.
+   Reload any ADIF log after the restart.
+
+Prepare the boot USB drive for a first installation
+
+1. Download K4-DXCluster-Install.zip and its .sha256 file from the same
+   release. Check the SHA-256 hash against the value in the .sha256 file.
+   Use a trusted copy. The installer runs as root.
+2. Use a writable, bootable SystemRescue amd64 USB drive. Creating boot
+   media erases the selected USB drive. Back it up first.
+3. Extract the ZIP into the root of the SystemRescue drive. There should
+   be one K4-DXCluster directory beside the boot files. Keep all its
+   contents together. The ZIP alone is not a bootable disk image.
+
+Install
+
+1. Shut down the K4 normally. Connect a keyboard, external monitor and
+   the USB drive. Use the one-time boot menu to start SystemRescue
+   with its default options.
+2. At the SystemRescue console run
+
+   bash /run/archiso/bootmnt/K4-DXCluster/Install-K4-DXCluster
+
+3. Choose the K4 internal Linux root partition using the disk listing.
+   Enter q if unsure. The installer mounts it read-only first. Review
+   the exact partition and type the confirmation shown to proceed.
+4. After successful verification, type reboot and start the K4 from
+   its internal disk. Remove the USB drive after shutdown.
+5. Tap Fn, then DX CLUSTER. Select Nodes, choose a server, enter your
+   callsign and tap Connect. Connect at startup is optional.
+
+Remove
+
+On the radio, open Fn, DX CLUSTER, Spots and tap Uninstall. Review
+the confirmation and tap Uninstall DX Cluster while in receive.
+Cancel or Back leaves everything installed. Removal keeps saved settings,
+k4user and the other Fn apps. The front LCD restarts. If DX Cluster
+owns the Fn row and no other app uses it, the radio service restarts.
+
+For offline removal, boot SystemRescue with the matching kit and run
+
+   bash /run/archiso/bootmnt/K4-DXCluster/Install-K4-DXCluster --uninstall
+
+Confirm removal and reboot from the internal disk. This leaves settings
+in place and preserves the Fn row if shared. Keep the matching kit for
+recovery. If a file check fails, the installer stops. Do not force it
+or manually remove another app's registration.

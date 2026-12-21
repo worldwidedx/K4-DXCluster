@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+mode=${1:---install}
+[[ $# -le 1 && ( $mode == --install || $mode == --uninstall ) ]] || { echo "Use bash Install-K4-DXCluster [--uninstall]"; exit 2; }
+[[ $EUID == 0 && -d /run/archiso/bootmnt ]] || { echo "Boot SystemRescue first."; exit 1; }
+sha256sum --strict -c SHA256SUMS
+root=$(mktemp -d)
+cleanup() {
+    if mountpoint -q "$root"; then umount "$root" || return 1; fi
+    rmdir "$root"
+}
+trap cleanup EXIT
+available() {
+    lsblk --json --tree --bytes -o PATH,TYPE,SIZE,FSTYPE,TRAN,RM,RO,MOUNTPOINTS |
+        python3 -I -B target_partitions.py
+}
+lsblk -e 7 -o PATH,TYPE,SIZE,FSTYPE,MODEL,TRAN,RM,MOUNTPOINTS
+options=$(available)
+[[ -n $options ]] || { echo "No idle internal ext4 partition found."; exit 1; }
+echo "Available internal partitions in bytes, largest first"
+echo "$options"
+read -r -p "Enter the K4 root partition path or q to cancel: " dev
+[[ $dev != q ]] || exit 0
+eligible() { available | cut -d ' ' -f 2 | grep -Fx -- "$dev" >/dev/null; }
+eligible || { echo "Invalid selection."; exit 1; }
+mount -t ext4 -o ro,noload,noexec,nodev,nosuid "$dev" "$root"
+action=$(python3 -I -B offline.py "$root" "$mode")
+if [[ $action == CURRENT ]]; then echo "K4-DXCluster already matches this version."; exit 0; fi
+echo "K4-DXCluster will change the internal disk. Other apps will stay installed."
+read -r -p "Type $action $dev to continue: " answer
+[[ $answer == "$action $dev" ]] || { echo "Cancelled before writing."; exit 1; }
+umount "$root"
+sha256sum --strict -c SHA256SUMS
+eligible
+mount -t ext4 -o rw,noexec,nodev,nosuid "$dev" "$root"
+python3 -I -B offline.py "$root" "$mode" "$action"
+sync -f "$root"
+umount "$root"
+echo "Finished. Reboot from the internal K4 disk."

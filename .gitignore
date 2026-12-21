@@ -1,0 +1,6 @@
+.build/
+__pycache__/
+*.log
+/results/*
+!/results/app-r40/
+*.zip.tmp

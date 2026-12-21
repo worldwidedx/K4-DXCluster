@@ -1,0 +1,11 @@
+[Unit]
+Description=Read a K4 DX Cluster ADIF file
+
+[Service]
+ExecStart=/usr/bin/python3 -E -s -B /opt/k4-dxcluster/dxusb.py
+StandardInput=socket
+StandardOutput=journal
+PrivateMounts=yes
+NoNewPrivileges=yes
+UMask=0077
+RuntimeMaxSec=30
