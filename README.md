@@ -38,7 +38,7 @@ Tap **Save settings** or **Save and switch**. The example saves as `pota-cluster
 K4-DXCluster is an independent add-on for **R40**. It installs on the internal drive and leaves the radio firmware in place. Back up your settings before installing.
 
 1. Download **K4-DXCluster-Install.zip** and **K4-DXCluster-Install.zip.sha256** from the [v1.2.0 release](https://github.com/worldwidedx/K4-DXCluster/releases/tag/v1.2.0). Verify the ZIP against the checksum.
-2. Extract the ZIP to the top level of a writable, bootable **SystemRescue amd64** drive. Keep the extracted `K4-DXCluster` folder intact.
+2. Extract the ZIP to the top level of a writable **SystemRescue boot drive**. Keep the extracted `K4-DXCluster` folder intact.
 3. Connect a keyboard and external monitor. Follow the [boot USB instructions](installer/USB.txt) to install and restart the radio.
 4. Open **Fn → DX CLUSTER → Nodes**. Choose a node or add your own, enter your callsign and tap **Connect**. Enable **Connect at startup** if you want automatic login.
 
