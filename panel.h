@@ -1,5 +1,6 @@
 #pragma once
 #include "overlay.h"
+#include "monitor.h"
 #include "directory.h"
 #include "locations.h"
 #include <QPushButton>
@@ -62,10 +63,12 @@ class Panel final:public QWidget {
     Overlay &radio;
     Feed *feed;
     Config draft;
-    enum {spots=0,servers,filterPage,lists,raw,areaPage,detailsPage,keyboard,usb,picker,removal,updatePage,pageCount};
+    enum {spots=0,servers,filterPage,lists,raw,areaPage,displayPage,detailsPage,keyboard,usb,picker,removal,updatePage,pageCount};
     static constexpr int spotCount=10,nodeCount=8;
+    static constexpr int hostInputLength=253+8+1; // Allow https:// and a final slash before validation.
     QWidget *pages[pageCount]={};
-    QPushButton *tabs[6]={},*link=nullptr,*save=nullptr,*back=nullptr;
+    QPushButton *tabs[detailsPage]={},*link=nullptr,*save=nullptr,*back=nullptr;
+    QLabel *monitorStatus=nullptr;
     QPushButton *uninstall=nullptr;
     QPushButton *updateUsb=nullptr,*installUsb=nullptr;
     QLabel *usbResult=nullptr;
@@ -128,7 +131,7 @@ class Panel final:public QWidget {
     void showPage(int n){
         current=n;
         for(int i=0;i<pageCount;++i)pages[i]->setVisible(n==i);
-        for(int i=0;i<6;++i){tabs[i]->setChecked(i==n);tabs[i]->setVisible(n<detailsPage);}
+        for(int i=0;i<detailsPage;++i){tabs[i]->setChecked(i==n);tabs[i]->setVisible(n<detailsPage);}
         subhead->setVisible(n>=detailsPage);
         subhead->setText(n==keyboard?"EDIT FIELD":n==usb?"IMPORT ADIF":"SPOT DETAILS");
         uninstall->setVisible(n==spots);
@@ -140,7 +143,7 @@ class Panel final:public QWidget {
             subhead->setText(selectingStates?"STATES AND PROVINCES   /   United States and Canada":"COUNTRIES   /   Receiving station");
             renderAreas();
         }
-        save->setVisible((n>=servers && n<=lists) || n==areaPage);
+        save->setVisible((n>=servers && n<=lists) || n==areaPage || n==displayPage);
         link->setVisible(n<detailsPage);
         back->setText(n<detailsPage?"Close":"Back");
         confirm=false;until=0;revision=-1;
@@ -190,6 +193,7 @@ class Panel final:public QWidget {
         if(!error.isEmpty()){report(error);return;}
         bool builtin=false;
         for(auto n:nodes(Config{}))if(n.id()==draft.endpoint())builtin=true;
+        const bool reveal=original.isEmpty() || (!builtin && !radio.cfg.custom.contains(draft.endpoint()));
         if(!builtin){
             if(!original.isEmpty() && original!=draft.endpoint() && draft.custom.contains(original)){
                 draft.custom.remove(original);
@@ -203,8 +207,9 @@ class Panel final:public QWidget {
         auto c=draft;
         auto f=feed;
         QMetaObject::invokeMethod(f,[f,c,enable]{f->configure(c,enable);},Qt::QueuedConnection);
+        if(reveal || current==servers){selectNode();directory(reveal);}
         if(connectNow)showPage(spots);
-        else if(current==servers){selectNode();directory();}
+        else if(current==servers)refresh();
         report("Settings saved");
     }
     void selectNode(){
@@ -217,17 +222,35 @@ class Panel final:public QWidget {
         const auto n=found.at(i);
         draft.host=n.host;draft.port=n.port;selectNode();directory();refresh();
     }
+    void setHost(QString value){
+        value=value.trimmed().toLower();
+        if(value.startsWith("https://"))value.remove(0,8);
+        else if(value.startsWith("http://"))value.remove(0,7);
+        while(value.endsWith('/'))value.chop(1);
+        draft.host=value;
+    }
     void newNode(){
         original.clear();alias.clear();draft.host.clear();draft.port=7300;
         refreshDraft();directory();
-        enter("Host name or IP","",[this](QString v){draft.host=v.toLower();},253);
+        enter("Host name or IP","",[this](QString v){setHost(v);},hostInputLength);
     }
-    void directory(){
+    void directory(bool reveal=false){
+        const auto id=draft.endpoint();
+        const auto all=nodes(draft);
+        auto matches=[&](const Node &n){return (n.name+" "+n.id()+" "+n.kind).contains(search,Qt::CaseInsensitive);};
+        auto inScope=[&](const Node &n){
+            return scopeIndex==0 || (scopeIndex==1 ? draft.favorites.contains(n.id()) : n.kind=="Custom");
+        };
+        // Drop only filters that hide the saved row, then locate its page in the filtered list.
+        if(reveal)for(const auto &n:all)if(n.id()==id){
+            if(!matches(n))search.clear();
+            if(!inScope(n))scopeIndex=0;
+            break;
+        }
         found.clear();
-        for(const auto &n:nodes(draft)){
-            if(scopeIndex==1 && !draft.favorites.contains(n.id()))continue;
-            if(scopeIndex==2 && n.kind!="Custom")continue;
-            if(!(n.name+" "+n.id()+" "+n.kind).contains(search,Qt::CaseInsensitive))continue;
+        for(const auto &n:all){
+            if(!inScope(n) || !matches(n))continue;
+            if(reveal && n.id()==id)nodeOffset=(found.size()/nodeCount)*nodeCount;
             found.append(n);
         }
         if(nodeOffset>=found.size())nodeOffset=0;
@@ -236,19 +259,19 @@ class Panel final:public QWidget {
             b->setVisible(index<found.size());
             if(index>=found.size())continue;
             const auto &n=found.at(index);
-            b->set({draft.favorites.contains(n.id())?"★":"",n.name,n.host,QString::number(n.port),n.kind},n.id()==draft.endpoint());
+            b->set({draft.favorites.contains(n.id())?"★":"",n.name,n.host,QString::number(n.port),n.kind},n.id()==id);
         }
-        bool favorite=draft.favorites.contains(draft.endpoint());
+        bool favorite=draft.favorites.contains(id);
         star->setText(favorite?"★  Favorite":"☆  Favorite");
         star->setEnabled(!draft.host.isEmpty());
-        removeNode->setEnabled(draft.custom.contains(draft.endpoint()));
+        removeNode->setEnabled(draft.custom.contains(id));
         auto names=QStringList{"All nodes","Favorites","Custom"};
         scope->setText(names[scopeIndex]+"  ›");
         findNode->setText(search.isEmpty()?"Search name, host or type":search);
         older->setEnabled(nodeOffset>0);
         newer->setEnabled(nodeOffset+nodeCount<found.size());
         nodeSummary->setText(found.isEmpty()?"No matches":QString("%1–%2 of %3").arg(nodeOffset+1).arg(qMin(nodeOffset+nodeCount,found.size())).arg(found.size()));
-        nodeInfo->setText(draft.host.isEmpty()?"NEW NODE":draft.custom.contains(draft.endpoint())?"CUSTOM NODE":"SELECTED NODE");
+        nodeInfo->setText(draft.host.isEmpty()?"NEW NODE":draft.custom.contains(id)?"CUSTOM NODE":"SELECTED NODE");
     }
     void connection(){
         auto p=pages[servers];
@@ -271,7 +294,7 @@ class Panel final:public QWidget {
         rule(p,623,0,1,396);
         nodeInfo=label(p,"",640,0,338,23,"#efc560",15);
         field(p,"Node name",640,31,340,[this]{return alias;},[this](QString v){alias=v;},32);
-        field(p,"Host name or IP",640,100,340,[this]{return draft.host;},[this](QString v){draft.host=v.toLower();},253);
+        field(p,"Host name or IP",640,100,340,[this]{return draft.host;},[this](QString v){setHost(v);},hostInputLength);
         field(p,"Port",640,170,102,[this]{return QString::number(draft.port);},[this](QString v){draft.port=v.toInt();},5);
         field(p,"Login callsign",752,170,228,[this]{return draft.login;},[this](QString v){draft.login=v.toUpper();},21);
         toggle(p,"Recent spots on login",640,239,340,&Config::history);
@@ -478,6 +501,23 @@ class Panel final:public QWidget {
         });
         job->start("/usr/bin/systemd-run",args);
     }
+    void displayOptions(){
+        auto p=pages[displayPage];
+        label(p,"External display",12,6,950,46,"#edf5fb",22);
+        monitorStatus=label(p,"",12,54,950,38,"#eec363",17);
+        auto choice=[this,p](int y,bool list,QString title,QString description){
+            auto b=button(p,title,12,y,285,62,[this,list]{
+                draft.externalList=list;refreshDraft();
+            },list?"dxList":"dxPan");
+            b->setCheckable(true);
+            refreshers.append([this,b,list]{b->setChecked(draft.externalList==list);});
+            label(p,description,320,y,650,62,"#c2d4e0",17);
+        };
+        choice(111,false,"K4 default","Keep the K4 panadapter and its DX labels.");
+        choice(195,true,"DX Cluster","Show the live, filtered spot list on the monitor.");
+        label(p,"Use external panadapter mode on the K4. Set WSPR / WorldView to K4 default.",12,288,950,42);
+        label(p,"The front panel stays available for radio controls.",12,336,950,42,"#71e5f4",17);
+    }
     void spotPage(){
         auto p=pages[spots];
         const int scrollWidth=19,tableWidth=p->width()-scrollWidth;
@@ -491,7 +531,7 @@ class Panel final:public QWidget {
         spotScroll->hide();
         connect(spotScroll,&QScrollBar::valueChanged,this,[this]{renderSpots();});
         const QVector<int> x={9,74,202,316,395,506,570,720,901};
-        line(p,0,tableWidth,26,x,-1,-1)->set({"UTC","DX CALL","kHz","MODE","SPOTTER","ST","DX COUNTRY","COMMENTS","AGE"});
+        line(p,0,tableWidth,26,x,-1,-1)->set(spotTitles());
         for(int i=0;i<spotCount;i++){
             rows[i]=line(p,26+33*i,tableWidth,33,x,1,i,"dxRow"+QString::number(i));
             rows[i]->installEventFilter(spotScroll);
@@ -662,9 +702,9 @@ public:
         label(this,"DX CLUSTER",22,36,177,44,"#f0f6fc",23);
         state=label(this,"",202,36,517,44,"#69e9fa",17);
         back=button(this,"Close",899,36,103,44,[this]{leave();},"dxBack");
-        QStringList titles={"Spots","Nodes","Filters","Lists && log","Raw feed","Location"};
-        const int left[]={22,155,299,438,624,811,1002};
-        for(int i=0;i<6;++i){
+        QStringList titles={"Spots","Nodes","Filters","Lists && log","Raw feed","Location","Display"};
+        const int left[]={22,137,257,382,542,697,852,1002};
+        for(int i=0;i<detailsPage;++i){
             tabs[i]=button(this,titles[i],left[i],83,left[i+1]-left[i],41,[=]{showPage(i);},"dxTab"+QString::number(i));
             tabs[i]->setProperty("tab",true);tabs[i]->setCheckable(true);
         }
@@ -680,13 +720,15 @@ public:
             auto f=this->feed;auto c=this->radio.cfg;
             QMetaObject::invokeMethod(f,[f,c]{f->configure(c,false);},Qt::QueuedConnection);
         },"dxConnect");
-        keyboardPage();connection();filters();logPage();spotPage();detailPage();rawPage();location();areaPicker();removalPage();updateControls();
+        keyboardPage();connection();filters();logPage();spotPage();detailPage();rawPage();location();areaPicker();removalPage();updateControls();displayOptions();
     }
     void open(){
         if(maintenance)return;
         spotScroll->setValue(0);draft=radio.cfg;
         paused=frozen=false;serial=~quint64(0);nodeOffset=scopeIndex=0;search.clear();
-        selectNode();showPage(draft.login.isEmpty()?servers:spots);
+        selectNode();
+        if(draft.custom.contains(draft.endpoint()))directory(true);
+        showPage(draft.login.isEmpty()?servers:spots);
         present();
     }
     void present(){
@@ -711,6 +753,11 @@ public:
     }
 
     void refresh(){
+        if(current==displayPage){
+            auto s=externalScreen();
+            monitorStatus->setText(s?QString("%1   ·   %2 × %3").arg(s->name()).arg(s->size().width()).arg(s->size().height()):
+                "No separate monitor detected. The saved view starts when one is available.");
+        }
         const auto &s=radio.snapshot;
         if(reading>=0 && s.scan!=reading){
             reading=-1;front=s.usbFiles;paths=front.keys();fileRows();
@@ -722,7 +769,8 @@ public:
         log->setText(s.log);
         if(QDateTime::currentMSecsSinceEpoch()>until){
             QString hint;
-            if(current==updatePage)hint="Keep the drive connected until the check or update finishes.";
+            if(current==displayPage)hint="Tap Save to apply the display choice.";
+            else if(current==updatePage)hint="Keep the drive connected until the check or update finishes.";
             else if(current==removal)hint=maintenance?"Removing DX Cluster…":"Cancel or Back keeps DX Cluster installed.";
             else if(!radio.available())hint="Panadapter interface unavailable";
             else if(current==spots){
@@ -794,11 +842,7 @@ private:
             // Scrolling during a press must not open a different station.
             if(b->isDown())b->setDown(false);
             if(top+i>=listed.size())continue;
-            const auto &v=listed.at(top+i);
-            int age=int(qMax<qint64>(0,QDateTime::currentSecsSinceEpoch()-v.seen));
-            b->set({QDateTime::fromSecsSinceEpoch(v.seen,Qt::UTC).toString("HH:mm"),
-                (v.watched?"*":"")+v.call+(v.worked?" ~":v.needed?" +":""),frequency(v.hz),v.mode,v.by,v.region,v.country,v.note,
-                age<60?QString::number(age)+"s":QString::number(age/60)+"m"});
+            b->set(spotCells(listed.at(top+i)));
         }
     }
 };

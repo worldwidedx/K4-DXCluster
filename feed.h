@@ -126,13 +126,17 @@ class Feed final:public QObject {
             state.stored=store->size();
             ++state.revision;
             dirty=false;
-            if(external)external->publish(state.spots,cfg);
+            if(external)external->publish(state.spots,cfg,state.status);
         }
         rawChanged=false;
         QMutexLocker guard(&box.lock);
         box.latest=state;
     }
-    void status(QString text){state.status=text;publish();}
+    void status(QString text){
+        state.status=text;
+        if(external && cfg.externalList && !dirty)external->publish(state.spots,cfg,text);
+        publish();
+    }
     void close(){
         state.ready=false;
         deadline->stop();

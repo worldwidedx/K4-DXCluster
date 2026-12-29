@@ -1,26 +1,26 @@
-K4-DXCluster  |  Elecraft K4 R40
+K4-DXCluster v1.2.0  |  Elecraft K4 R40
 USB installation, updates and removal
 
 This independent add-on draws callsigns on the K4 front LCD and external
-panadapter using one connection to the cluster. The installer
+panadapter using one connection to the cluster. It can also show a
+full-screen spot list on an external monitor. The installer
 checks the R40 firmware files before making any changes. It installs the
 application and a shared Fn row under /opt and a read-only ADIF reader
 activated by a local systemd socket. It preserves compatible Fn apps and
 saved DX Cluster settings. It does not flash the radio firmware.
 
-Update from front USB (installed versions with Update from USB)
+Update from front USB (v1.1.0 or v1.1.1)
 
 1. Copy the newer signed K4-DXCluster-Install.zip to the top level of
    a single-volume FAT32 drive. Keep its name and leave it zipped.
 2. Insert the drive in the front port. Tap Fn, DX CLUSTER, Spots,
    Update from USB. Tap Check USB to retry after changing drives.
-3. Review the installed and verified versions. Tap Install update while
+3. Confirm the new version is v1.2.0. Tap Install update while
    in receive, or Cancel to keep the current version. Leave the drive
    connected until the front display restarts. Reopen the update page
    to check the installed version. Saved settings and Fn slots stay put.
+4. Restart the K4 normally once to load v1.2.0 on the external display.
    Reload any ADIF log after the restart.
-4. After updating from v1.1.0, restart the K4 normally once so the
-   external panadapter also loads the new version.
 
 Prepare the boot USB drive for a first installation
 
@@ -49,6 +49,14 @@ Install
    its internal disk. Remove the USB drive after shutdown.
 5. Tap Fn, then DX CLUSTER. Select Nodes, choose a server, enter your
    callsign and tap Connect. Connect at startup is optional.
+
+Show the full-screen spot list (optional)
+
+Set the external monitor to panadapter mode. If WSPR or WorldView
+uses the monitor, select K4 default in WorldView display options first
+and save. On the front panel, open Fn, DX CLUSTER, Display. Choose
+DX Cluster and tap Save settings. Select K4 default and save to return
+to the external panadapter.
 
 Remove
 

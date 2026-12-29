@@ -13,9 +13,13 @@ class DxCluster final:public QGenericPlugin, public K4FnApp {
     dx::Overlay *overlay=nullptr;
     QPointer<dx::Panel> panel;
     QTimer tick;
+    dx::Monitor monitor;
+    dx::PanFrame latest;
     void followFrontDisplay(){
         auto reader=new dx::PanReader(this);
         reader->changed=[this](const dx::PanFrame &frame){
+            latest=frame;
+            monitor.apply(latest);
             auto &cfg=overlay->cfg;
             bool changed=cfg.main!=frame.main || cfg.sub!=frame.sub || cfg.tap!=frame.tap;
             cfg.main=frame.main;cfg.sub=frame.sub;cfg.tap=frame.tap;
@@ -26,13 +30,15 @@ class DxCluster final:public QGenericPlugin, public K4FnApp {
             next.stored=frame.spots.size();
             next.status="External panadapter";
             overlay->update(next,changed);
+            if(qApp->platformName()=="offscreen")qApp->setProperty("dxSpotCount",next.stored);
             if(panel && panel->isVisible()){
-                if(next.spots.isEmpty())panel->hide();
+                if(next.spots.isEmpty() || monitor.active())panel->hide();
                 else panel->refresh();
             }
         };
         connect(&tick,&QTimer::timeout,this,[this,reader]{
-            reader->follow(overlay->visiblePan());
+            if(latest.externalList)monitor.apply(latest);
+            reader->follow(monitor.active() || overlay->visiblePan());
         });
         tick.start(500);
     }
@@ -66,7 +72,7 @@ public:
         feed->moveToThread(&worker);
         connect(&worker,&QThread::started,feed,[this,config]{
             feed->init(true);
-            if(config.startup)feed->configure(config,true);
+            if(config.startup || config.externalList)feed->configure(config,config.startup);
         });
         connect(&worker,&QThread::finished,feed,&QObject::deleteLater);
         connect(&tick,&QTimer::timeout,this,[this]{

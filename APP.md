@@ -14,15 +14,27 @@ To remove the app, open **Spots → Uninstall** and choose **Uninstall DX Cluste
 
 ## External panadapter
 
+### Full-screen spot list (v1.2.0)
+
+![Full-screen HDMI spot list with sample reports](results/app-r40/external-list.png)
+
+Set the K4 external monitor to panadapter mode. If WSPR or WorldView is using the monitor, first select **K4 default** in WorldView display options and save.
+
+On the front panel, open **Fn → DX CLUSTER → Display**, select **DX Cluster** and tap **Save settings**. Close the panel to return to the radio. The monitor shows the filtered spots from the same connection. Scroll with the mouse wheel. Use the front panel for spot details, tuning, filters and connection controls.
+
+The choice is saved even without a separate monitor. To restore the external panadapter with callsign labels, select **K4 default** and tap **Save settings**. This is also the initial setting.
+
+### Panadapter labels
+
 Starting with v1.1.1, select the K4's external panadapter mode and connect to a node on the front LCD. The HDMI display follows the same filtered spots, watch list, worked status and MAIN/SUB preferences. It places the labels using its own panadapter geometry and waterfall height. Click a callsign to tune that pane's receiver or right-click for spot details.
 
-Manage the connection and filters on the front LCD. If you update from v1.1.0 using the front USB port, restart the K4 normally once after the update so the external display loads the new code.
+Manage the connection and filters on the front LCD. If you update from v1.1.0 or v1.1.1 using the front USB port, restart the K4 normally once after the update so the external display loads v1.2.0.
 
 ## Choosing a node
 
-1. Open **Fn → DX CLUSTER → Nodes**. Tap a row to select a server. Search by name, host, port or type. The **All nodes** control cycles through all entries, favorites and custom nodes. Use **+ New** to add a server. Enter its host, port and a short name. Tap **Favorite** for quick access.
+1. Open **Fn → DX CLUSTER → Nodes**. Tap a row to select a server. Search by name, host, port or type. The **All nodes** control cycles through all entries, favorites and custom nodes. Use **+ New** to add a server. Enter its host, port and a short name. The host field removes `http://`, `https://` and trailing slashes. Leave out any web page path and enter the port separately. Tap **Favorite** for quick access.
 2. Enter your login callsign. Choose **Connect** to save and log in. This is plain Telnet with callsign-only login. The app has no password field.
-3. Choose **Save settings** to retain edits. **Save and switch** reconnects an active session if the selected endpoint or login changed. **Close** discards unapplied edits. Startup connection defaults to off. The optional extended format also requires reconnection when changed.
+3. Choose **Save settings** to retain edits. **Nodes** highlights the new entry on its page and clears any search or filter that would hide it. **Save and switch** reconnects an active session if the selected endpoint or login changed. **Close** discards unapplied edits. Startup connection defaults to off. The optional extended format also requires reconnection when changed.
 4. **Disconnect** stops retries and clears spots. Turning off MAIN or SUB only hides that pane's overlay. The startup preference is independent of the current connection.
 
 The [32-entry starting directory](directory.h) uses [DXCluster.info](https://www.dxcluster.info/telnet/status.php) and [DXLab](https://www.dxlabsuite.com/dxlabwiki/CollectingSpotsRBN). It is an offline list. Availability and each node's admission policy may change. Add or remove your own entries on the radio. The directory and feed views follow the workflow in the [Log4OM Quick Start Guide](https://www.log4om.com/l4ong/usermanual/Quick_Start_Guide.pdf#page=13).

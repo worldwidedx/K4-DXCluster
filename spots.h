@@ -82,6 +82,7 @@ struct Config {
     bool history=true;
     QString endpoint() const {return host.toLower()+":"+QString::number(port);}
     int port=23,minutes=30,radius=0,minimum=1;
+    bool externalList=false;
     bool startup=false,main=true,sub=true,tap=true,human=true,skimmer=true,
          cw=true,phone=true,rtty=true,ft8=false,ft4=false,other=true,
          onlyWatch=false,hideWorked=false,domestic=true,approx=false;
@@ -118,6 +119,7 @@ struct Config {
         FIELD(rtty,toBool); FIELD(ft8,toBool); FIELD(ft4,toBool); FIELD(other,toBool);
         FIELD(onlyWatch,toBool); FIELD(hideWorked,toBool); FIELD(domestic,toBool); FIELD(approx,toBool);
         FIELD(history,toBool);
+        FIELD(externalList,toBool);
         FIELD(rxCountries,toString);FIELD(rxStates,toString);FIELD(extended,toBool);
 #undef FIELD
         if(save){

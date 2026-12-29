@@ -183,7 +183,15 @@ private:
               Q_ARG(uint,0),Q_ARG(uint,display),QGenericArgument("pan_display",&mode)),"display");
         QTimer::singleShot(hdmi?1800:750,this,[this]{render();});
     }
+    int waitingForFeed=0;
     void render() {
+        // The PAN socket connects only after the fixture shows the window.
+        // Allow the LCD process to deliver its first snapshot under emulation.
+        if(hdmi && !step && !qApp->property("dxSpotCount").toInt()){
+            check(++waitingForFeed<=100,"HDMI spot snapshot");
+            QTimer::singleShot(100,this,[this]{render();});
+            return;
+        }
         int seen=0;
         for(auto w:qApp->allWidgets()) {
             if(!w->inherits("OglRxPan") || !w->isVisible()) continue;

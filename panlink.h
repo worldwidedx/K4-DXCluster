@@ -19,6 +19,8 @@ struct PanFrame {
     bool main=true,sub=true,tap=true;
     int minutes=30;
     QString host;
+    bool externalList=false;
+    QString status;
 
     QByteArray encode() const {
         QByteArray bytes;
@@ -30,6 +32,7 @@ struct PanFrame {
                <<s.by<<s.mode<<s.country<<s.region<<s.origin<<s.locator<<s.note
                <<s.offset<<s.km<<s.reports<<s.robot<<s.estimated;
         }
+        if(externalList)out<<status;
         out.device()->seek(0);
         out<<quint32(bytes.size()-4);
         return bytes;
@@ -47,6 +50,9 @@ struct PanFrame {
               >>s.offset>>s.km>>s.reports>>s.robot>>s.estimated;
             if(in.status()!=QDataStream::Ok || !validCall(s.call))return false;
         }
+        // Legacy panadapter frames end immediately after the last spot.
+        externalList=!in.atEnd();
+        if(externalList)in>>status;
         return in.status()==QDataStream::Ok && in.atEnd();
     }
 };
@@ -88,8 +94,8 @@ public:
             server.listen(path);
         }
     }
-    void publish(const QVector<Spot> &spots,const Config &cfg){
-        latest={spots,cfg.main,cfg.sub,cfg.tap,cfg.minutes,cfg.host};
+    void publish(const QVector<Spot> &spots,const Config &cfg,QString status={}){
+        latest={spots,cfg.main,cfg.sub,cfg.tap,cfg.minutes,cfg.host,cfg.externalList,status};
         pending=true;
         sendLatest();
     }

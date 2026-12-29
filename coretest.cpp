@@ -90,8 +90,11 @@ static void externalPan(){
         front.publish(QVector<Spot>(5000,a),cfg);
         until([&]{return received.spots.size()==5000;});
         assert(received.main && !received.sub && received.tap);
-        front.publish({},cfg);
+        assert(!received.externalList);
+        cfg.externalList=true;
+        front.publish({},cfg,"Disconnected");
         until([&]{return received.spots.isEmpty();});
+        assert(received.externalList && received.status=="Disconnected");
         reader.follow(false);
         front.publish({a},cfg);
         reader.follow(true);

@@ -5,9 +5,47 @@
 #include <cassert>
 using namespace dx;
 namespace dx {
+struct MonitorTest {
+    static void check(const QVector<Spot> &spots,QDir result){
+        QRect lcd(0,0,1024,600),output(1024,0,1920,1080);
+        assert(!independentOutput("HDMI-1",lcd,lcd));
+        assert(!independentOutput("HDMI-1",lcd,{1000,0,1920,1080}));
+        assert(independentOutput("DP-1",lcd,output));
+        QWidget host(nullptr,Qt::FramelessWindowHint),branch(&host),pan(&branch);
+        host.setGeometry(output);host.show();
+        Monitor m;
+        m.bounds=[&]{return output;};
+        m.pane=[&](QWidget *w){return w==&pan;};
+        PanFrame f;
+        f.spots=spots;f.host="k2can.us";f.status="Connected";
+        m.apply(f);assert(!m.active() && pan.isVisible());
+        f.externalList=true;m.apply(f);
+        assert(m.active() && !pan.isVisible() && m.grid->geometry()==host.rect());
+        assert(m.grid->grab().save(result.filePath("external-list.png")));
+        host.resize(1280,720);assert(m.grid->geometry()==host.rect());
+        QWheelEvent wheel(QPoint(),QPoint(),QPoint(),QPoint(0,-120),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+        QApplication::sendEvent(m.grid,&wheel);
+        m.apply(PanFrame{});assert(!m.active() && pan.isVisible());
+        m.apply(f);output={};m.apply(f);
+        assert(!m.active() && pan.isVisible());
+    }
+};
 struct PanelTest {
     static void verified(Panel &panel){
-        panel.updateResult("READY v1.2.0 "+QString(64,'a'));
+        panel.updateResult("READY v1.2.1 "+QString(64,'a'));
+    }
+    static void checkSelected(Panel &panel,QString host,int port){
+        assert(panel.state->text().contains(host));
+        for(auto row:panel.choices)if(row->isVisible() && row->selected){
+            assert(row->values.at(2)==host && row->values.at(3)==QString::number(port));
+            assert(panel.childAt(row->mapTo(&panel,row->rect().center()))==row);
+            return;
+        }
+        qFatal("Saved node is not visible: %s",qPrintable(host));
+    }
+    static void nextNodes(Panel &panel){
+        assert(panel.newer->isVisible() && panel.newer->isEnabled());
+        panel.newer->click();
     }
 };
 }
@@ -81,12 +119,31 @@ int main(int argc,char **argv){
     v.revision=1;v.enabled=true;v.ready=true;v.status="Receiving";
     v.raw=QStringList{"Welcome to the test node","> SH/DX"};
     Countries countries;
-    for(auto call:QStringList{"JA1ABC","W6XYZ","VE7DX","K3LR","DL5XYZ","F5ABC","VK2XYZ","EA5DX","ZL2ABC","VE2XYZ","G4XYZ"}){
-        int i=v.spots.size();
-        Spot s;s.seen=QDateTime::currentSecsSinceEpoch()-i*65;s.call=call;
-        s.by=i%2?"VE7XX":"K6ABC";s.region=i%2?"BC":"CA";
+    // Sample reports for the front panel and the full HD external display.
+    struct Report {QString call;int hz;QString mode,note;};
+    const QVector<Report> reports={
+        {"JA1ABC",14025500,"CW","UP 2"},    {"W6XYZ",14245000,"Phone","CQ POTA"},
+        {"VE7DX",7031400,"CW","CQ DX"},     {"K3LR",21280000,"Phone","59 in IL"},
+        {"DL5XYZ",18084000,"CW","Simplex"}, {"F5ABC",10113500,"CW","CQ"},
+        {"VK2XYZ",28465000,"Phone","Long path"},{"EA5DX",14016200,"CW","UP 1"},
+        {"ZL2ABC",21029000,"CW","CQ 599"},  {"VE2XYZ",7163000,"Phone","CQ DX"},
+        {"G4XYZ",24897000,"CW","Simplex"},  {"PY2DX",28335000,"Phone","CQ NA"},
+        {"I4ABC",14038000,"CW","CQ"},       {"KH6DX",18123000,"Phone","57 in FL"},
+        {"SM5ABC",7018500,"CW","CQ DX"},    {"ZS6DX",21265000,"Phone","Long path"},
+        {"ON4XYZ",10108000,"CW","UP 1"},    {"KL7ABC",14047000,"CW","CQ POTA"}
+    };
+    const QStringList spotters={"K6ABC","VE7XX","W1DX","K9XYZ","VE3ABC","N5DX","W4XYZ"};
+    const QStringList regions={"CA","BC","MA","IL","ON","TX","FL"};
+    auto sample=[&](int i){
+        const auto &r=reports.at(i);
+        Spot s;s.seen=QDateTime::currentSecsSinceEpoch()-i*65;s.call=r.call;
+        s.by=spotters.at(i%spotters.size());s.region=regions.at(i%regions.size());
         s.country=countries.lookup(s.call).name;s.origin=countries.lookup(s.by).name;
-        s.hz=14061500-i*2100;s.mode=i%3?"CW":"Phone";s.note=i%2?"CQ DX":"UP 2";s.offset=i%2?0:2000;
+        s.hz=r.hz;s.mode=r.mode;s.note=r.note;s.offset=s.note=="UP 2"?2000:s.note=="UP 1"?1000:0;
+        return s;
+    };
+    for(int i=0;i<11;++i){
+        Spot s=sample(i);
         v.spots.append(s);v.raw.append("DX de "+s.by+":    "+frequency(s.hz)+"   "+s.call+"    "+s.mode+"   "+s.note);
     }
     v.stored=v.spots.size();v.reports=v.stored;v.regions=v.stored;
@@ -106,6 +163,8 @@ int main(int argc,char **argv){
                 && !qobject_cast<QScrollBar*>(child)))continue;
             QRect r(child->mapTo(&panel,QPoint()),child->size());
             if(!QRect(22,36,980,540).contains(r))qFatal("bezel: %s",qPrintable(child->objectName()));
+            if(qobject_cast<QAbstractButton*>(child) && !child->testAttribute(Qt::WA_TransparentForMouseEvents))
+                assert(panel.childAt(r.center())==child);
         }
         assert(panel.grab().save(result.filePath(name+".png")));
     };
@@ -119,10 +178,23 @@ int main(int argc,char **argv){
     hit("dxPrev");assert(firstCall()=="JA1ABC");
     const auto original=v.spots;
     for(int i=0;i<35;++i){
-        Spot extra=original.last();extra.call="N"+QString::number(i)+"DX";v.spots.append(extra);
+        if(v.spots.size()<reports.size())v.spots.append(sample(v.spots.size()));
+        else {Spot extra=v.spots.last();extra.call="N"+QString::number(i)+"DX";v.spots.append(extra);}
     }
     v.stored=v.reports=v.spots.size();
     ++v.revision;panel.refresh();snapshot("spots");
+    MonitorTest::check(v.spots,result);
+    hit("dxTab6");snapshot("display-default");
+    assert(panel.findChild<QPushButton*>("dxPan")->isChecked());
+    hit("dxList");snapshot("display-list");
+    assert(!radio.cfg.externalList);
+    hit("dxBack");panel.open();hit("dxTab6");
+    assert(panel.findChild<QPushButton*>("dxPan")->isChecked());
+    hit("dxList");hit("dxSave");
+    Config choice;
+    assert(choice.settings(false) && choice.externalList);
+    hit("dxPan");hit("dxSave");assert(choice.settings(false) && !choice.externalList);
+    hit("dxTab0");
     auto install=panel.findChild<QPushButton*>("dxInstallUsb");
     hit("dxUpdateUsb");snapshot("update");assert(install && !install->isEnabled());
     PanelTest::verified(panel);assert(install->isEnabled());snapshot("update-ready");
@@ -225,4 +297,35 @@ int main(int argc,char **argv){
     hit("dxRemove");hit("dxSave");
     assert(saved.settings(false) && saved.custom.isEmpty() && saved.favorites.size()==1);
     puts("PASS bezel, all pages, paging, search, favorites, custom nodes, multi-select location, legacy filters and keyboard");
+
+    // A new, unstarred endpoint must be visible even from a filtered favorites list.
+    hit("dxScope");hit("dxScope");edit("dxSearch","VE7CC");
+    const QString pota="pota-cluster.iz2lsc.eu";
+    edit("dxNew","http://pota-cluster.iz2lsc.eu/");edit("Port","7373");edit("Node name","POTA");
+    assert(panel.findChild<QPushButton*>("Host name or IP")->text()==pota);
+    hit("dxSave");
+    assert(saved.settings(false) && saved.endpoint()==pota+":7373" && saved.custom.value(saved.endpoint())=="POTA");
+    PanelTest::checkSelected(panel,pota,7373);snapshot("pota-saved");
+
+    PanelTest::nextNodes(panel);
+    edit("dxNew","https://other.example/path/");hit("dxSave");
+    assert(saved.settings(false) && saved.endpoint()==pota+":7373" && saved.custom.size()==1);
+    edit("Host name or IP","  HtTpS://OTHER.EXAMPLE/  ");hit("dxFavorite");hit("dxSave");
+    assert(saved.settings(false) && saved.favorites.contains("other.example:7300"));
+    PanelTest::checkSelected(panel,"other.example",7300);
+
+    // The custom directory is sorted by endpoint. A new row can land beyond page one.
+    hit("dxBack");
+    radio.cfg=saved;
+    for(int i=0;i<9;++i)radio.cfg.custom[QString("z%1.example:7300").arg(i)]="Test";
+    v.enabled=false;panel.open();hit("dxTab1");
+    hit("dxScope");hit("dxScope");edit("dxSearch","example");
+    edit("dxNew","a.example/");hit("dxConnect");hit("dxTab1");
+    assert(saved.settings(false) && saved.endpoint()=="a.example:7300");
+    assert(panel.findChild<QPushButton*>("dxSearch")->text()=="example");
+    assert(panel.findChild<QPushButton*>("dxScope")->text().startsWith("Custom"));
+    PanelTest::checkSelected(panel,"a.example",7300);
+    hit("dxBack");radio.cfg=saved;panel.open();hit("dxTab1");
+    PanelTest::checkSelected(panel,"a.example",7300);snapshot("custom-reopened");
+    puts("PASS HTTP, HTTPS, trailing slash, path rejection, favorites, search, paging, Connect and reopen");
 }
